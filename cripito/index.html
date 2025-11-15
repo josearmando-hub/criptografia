@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Comunicação Segura</title>
+    <!-- Tailwind CSS para estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSEncrypt para Criptografia Assimétrica (RSA) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsencrypt/3.2.1/jsencrypt.min.js"></script>
+    <!-- CryptoJS para Criptografia Simétrica (AES) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .key-box {
+            word-break: break-all;
+            font-size: 0.8rem;
+        }
+        .panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        /* Estilo para a notificação customizada */
+        #notification {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            transition: opacity 0.5s, visibility 0.5s;
+            visibility: hidden;
+            opacity: 0;
+            z-index: 1000;
+        }
+        #notification.show {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="notification" class="bg-green-500 text-white"></div>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Simulador de Comunicação Segura</h1>
+            <p class="text-md text-gray-600 mt-2">Uma demonstração interativa do fluxo de criptografia híbrida.</p>
+            <button id="reset-simulation" class="mt-4 bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition duration-300">
+                Limpar Simulação
+            </button>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Painel do Cliente (Usuário A) -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 panel">
+                <h2 class="text-2xl font-bold text-blue-600">Cliente (Usuário A)</h2>
+                
+                <div class="flex-grow">
+                    <h3 class="font-semibold text-lg mb-2">Passo 2: Obter Chave Pública</h3>
+                    <p class="text-sm text-gray-500 mb-3">Obtenha a chave pública da empresa para garantir que só ela possa ler sua mensagem.</p>
+                    <textarea id="public-key-input" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm bg-gray-50 key-box" readonly placeholder="A chave pública da empresa aparecerá aqui..."></textarea>
+                </div>
+                
+               <div>
+        <h3 class="font-semibold text-lg mb-2">Passo 3: Escrever e Enviar</h3>
+        <p class="text-sm text-gray-500 mb-3">Digite sua mensagem. Ela será cifrada e enviada pelo canal de comunicação.</p>
+        
+        <textarea id="message" rows="5" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm">
+            Dados confidenciais do cliente
+        </textarea>
+        
+        <button id="encrypt-message" class="mt-4 w-full bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300">
+            Cifrar e Enviar para o Canal 
+        </button>
+    </div>
+
+            </div>
+
+            <!-- Canal de Comunicação -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border-2 border-dashed border-gray-300 panel">
+                <h2 class="text-2xl font-bold text-gray-700 text-center">Canal de Comunicação</h2>
+                <p class="text-sm text-gray-500 text-center mb-3">Dados cifrados sendo "transmitidos". Um invasor veria apenas isso.</p>
+                <div class="flex-grow space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Chave Simétrica Cifrada</label>
+                        <textarea id="channel-encrypted-key" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm bg-gray-50 key-box" readonly></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Mensagem Cifrada</label>
+                        <textarea id="channel-encrypted-message" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm bg-gray-50 key-box" readonly></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel da Empresa (Usuário B) -->
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 panel">
+                <h2 class="text-2xl font-bold text-indigo-600">Empresa (Usuário B)</h2>
+                
+                <div class="flex-grow">
+                    <h3 class="font-semibold text-lg mb-2">Passo 1: Gerar e Enviar Chaves</h3>
+                    <p class="text-sm text-gray-500 mb-3">Gere um par de chaves e envie a pública para o cliente.</p>
+                    <button id="generate-keys" class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-indigo-700 transition duration-300 mb-4">
+                        1. Gerar Par de Chaves
+                    </button>
+                    <button id="send-public-key" class="w-full bg-gray-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">
+                        2. Enviar Chave Pública ao Cliente
+                    </button>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700">Chave Privada (SECRETA)</label>
+                        <textarea id="private-key" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm bg-gray-50 key-box" readonly placeholder="Sua chave privada secreta."></textarea>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-semibold text-lg mb-2">Passo 4: Receber e Decifrar</h3>
+                    <p class="text-sm text-gray-500 mb-3">Receba os dados do canal de comunicação e use sua chave privada para decifrar a mensagem.</p>
+                     <button id="decrypt-message" class="w-full bg-green-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-700 transition duration-300">
+                        Receber do Canal e Decifrar
+                    </button>
+                   <div class="mt-4 w-full p-4 bg-green-100 border border-green-300 rounded-lg">
+                        <p class="text-sm text-gray-700">Mensagem Original Decifrada:</p>
+                        <p id="decrypted-message" 
+                        class="font-mono text-green-800 font-semibold text-lg break-words whitespace-pre-wrap">
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- ELEMENTOS DO DOM ---
+        const generateKeysBtn = document.getElementById('generate-keys');
+        const sendPublicKeyBtn = document.getElementById('send-public-key');
+        const privateKeyEl = document.getElementById('private-key');
+        const publicKeyInputEl = document.getElementById('public-key-input');
+        
+        const encryptBtn = document.getElementById('encrypt-message');
+        const messageEl = document.getElementById('message');
+        
+        const channelEncryptedKeyEl = document.getElementById('channel-encrypted-key');
+        const channelEncryptedMessageEl = document.getElementById('channel-encrypted-message');
+        
+        const decryptBtn = document.getElementById('decrypt-message');
+        const decryptedMessageEl = document.getElementById('decrypted-message');
+
+        const resetBtn = document.getElementById('reset-simulation');
+        const notificationEl = document.getElementById('notification');
+
+        // --- ESTADO DA APLICAÇÃO ---
+        let privateKey = null;
+        let publicKey = null;
+
+        // --- FUNÇÕES ---
+
+        // Função para mostrar notificação customizada
+        function showNotification(message, isError = false) {
+            notificationEl.textContent = message;
+            notificationEl.className = `text-white ${isError ? 'bg-red-500' : 'bg-green-500'}`;
+            notificationEl.classList.add('show');
+            setTimeout(() => {
+                notificationEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // Limpa todos os campos da simulação
+        function resetAll() {
+            privateKey = null;
+            publicKey = null;
+            privateKeyEl.value = '';
+            publicKeyInputEl.value = '';
+            messageEl.value = 'Dados confidenciais do cliente';
+            channelEncryptedKeyEl.value = '';
+            channelEncryptedMessageEl.value = '';
+            decryptedMessageEl.textContent = '';
+            showNotification('Simulação reiniciada!');
+        }
+        
+        // --- LÓGICA DA EMPRESA (USUÁRIO B) ---
+
+        // Passo 1: Gerar o par de chaves RSA
+        generateKeysBtn.addEventListener('click', () => {
+            const crypt = new JSEncrypt({ default_key_size: 2048 });
+            privateKey = crypt.getPrivateKey();
+            publicKey = crypt.getPublicKey();
+            
+            privateKeyEl.value = privateKey;
+            showNotification('Par de chaves gerado com sucesso!');
+        });
+
+        // Ação de "enviar" a chave pública para o cliente
+        sendPublicKeyBtn.addEventListener('click', () => {
+            if (!publicKey) {
+                showNotification('Primeiro gere o par de chaves!', true);
+                return;
+            }
+            publicKeyInputEl.value = publicKey;
+            showNotification('Chave pública enviada ao cliente!');
+        });
+
+        // Passo 4: Receber do canal e decifrar
+        decryptBtn.addEventListener('click', () => {
+            const encryptedKeyReceived = channelEncryptedKeyEl.value;
+            const encryptedMessageReceived = channelEncryptedMessageEl.value;
+
+            if (!privateKey) {
+                showNotification('Erro: A empresa ainda não gerou um par de chaves!', true);
+                return;
+            }
+            if (!encryptedKeyReceived || !encryptedMessageReceived) {
+                showNotification('Erro: Não há dados no canal de comunicação para receber!', true);
+                return;
+            }
+
+            try {
+                // Decifra a chave simétrica usando a chave privada (RSA)
+                const crypt = new JSEncrypt();
+                crypt.setPrivateKey(privateKey);
+                const decryptedSymmetricKey = crypt.decrypt(encryptedKeyReceived);
+
+                if (!decryptedSymmetricKey) throw new Error("Falha ao decifrar a chave simétrica.");
+
+                // Usa a chave simétrica para decifrar a mensagem (AES)
+                const decryptedBytes = CryptoJS.AES.decrypt(encryptedMessageReceived, decryptedSymmetricKey);
+                const originalMessage = decryptedBytes.toString(CryptoJS.enc.Utf8);
+                
+                if (!originalMessage) throw new Error("Falha ao decifrar a mensagem.");
+
+                decryptedMessageEl.textContent = originalMessage;
+                showNotification('Mensagem decifrada com sucesso!');
+
+            } catch (error) {
+                showNotification(`Falha na decifragem: ${error.message}`, true);
+                decryptedMessageEl.textContent = 'ERRO!';
+            }
+        });
+
+        // --- LÓGICA DO CLIENTE (USUÁRIO A) ---
+
+        // Passo 3: Cifrar e "enviar" para o canal
+        encryptBtn.addEventListener('click', () => {
+            const publicKeyFromCompany = publicKeyInputEl.value;
+            const messageToEncrypt = messageEl.value;
+
+            if (!publicKeyFromCompany) {
+                showNotification('Erro: Peça para a empresa enviar a chave pública primeiro!', true);
+                return;
+            }
+            if (!messageToEncrypt) {
+                showNotification('Erro: Digite uma mensagem para cifrar.', true);
+                return;
+            }
+
+            try {
+                // Gera uma chave simétrica aleatória
+                const symmetricKey = CryptoJS.lib.WordArray.random(32).toString();
+
+                // Cifra a mensagem com a chave simétrica (AES)
+                const encryptedMessage = CryptoJS.AES.encrypt(messageToEncrypt, symmetricKey).toString();
+
+                // Cifra a chave simétrica com a chave pública da empresa (RSA)
+                const crypt = new JSEncrypt();
+                crypt.setPublicKey(publicKeyFromCompany);
+                const encryptedSymmetricKey = crypt.encrypt(symmetricKey);
+                
+                if (!encryptedSymmetricKey) throw new Error("A chave pública é inválida.");
+
+                // Coloca os dados cifrados no "canal de comunicação"
+                channelEncryptedKeyEl.value = encryptedSymmetricKey;
+                channelEncryptedMessageEl.value = encryptedMessage;
+                showNotification('Mensagem cifrada e enviada para o canal!');
+
+            } catch(error) {
+                showNotification(`Falha na cifragem: ${error.message}`, true);
+            }
+        });
+
+        // --- EVENTO DE LIMPEZA ---
+        resetBtn.addEventListener('click', resetAll);
+
+    </script>
+
+</body>
+</html>
